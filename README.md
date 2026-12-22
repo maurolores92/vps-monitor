@@ -4,6 +4,8 @@ Panel para vigilar un servidor con Docker: consumo de cada contenedor, bases Pos
 
 Lo hice para tener en un solo lugar lo que antes miraba por separado: si algo se cayó, si alguien está probando contraseñas y qué proyecto está usando la memoria.
 
+**[Ver la demo](https://vps-monitor-livid.vercel.app)**: funciona con datos inventados y el usuario ya viene cargado.
+
 ![Pantalla principal con el estado del servidor](docs/comando.png)
 
 ## Qué hace

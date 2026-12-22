@@ -1,0 +1,281 @@
+:root {
+  color-scheme: dark;
+  --noc-bg: #060913;
+  --noc-surface: rgba(12, 18, 34, 0.76);
+  --noc-surface-strong: rgba(14, 21, 40, 0.92);
+  --noc-accent: #00e5ff;
+  --noc-accent-rgb: 0, 229, 255;
+  --noc-secondary: #7c5cff;
+  --noc-secondary-rgb: 124, 92, 255;
+  --noc-emerald: #00e676;
+  --noc-amber: #ffb300;
+  --noc-crimson: #ff3b5c;
+  --noc-border: rgba(255, 255, 255, 0.08);
+  --noc-grid: rgba(148, 163, 184, 0.045);
+  --scrollbar-thumb: #3b82a6;
+  --scrollbar-track: #080d1a;
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--noc-bg);
+  color: #e6eefc;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+.mono-text {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Futuristic atmospheric backdrop */
+.noc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--noc-bg);
+  background-image:
+    radial-gradient(ellipse 65% 45% at 18% -8%, rgba(var(--noc-accent-rgb), 0.12), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 88% 12%, rgba(var(--noc-secondary-rgb), 0.13), transparent 65%),
+    linear-gradient(var(--noc-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--noc-grid) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+  transition: background-image 0.6s ease;
+}
+
+.noc-backdrop[data-alert='critical'] {
+  background-image:
+    radial-gradient(ellipse 70% 50% at 20% -8%, rgba(255, 59, 92, 0.18), transparent 68%),
+    radial-gradient(ellipse 55% 45% at 88% 12%, rgba(var(--noc-secondary-rgb), 0.14), transparent 65%),
+    linear-gradient(rgba(255, 59, 92, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 59, 92, 0.04) 1px, transparent 1px);
+}
+
+.noc-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(3, 5, 11, 0.72) 100%);
+}
+
+/* Glassmorphic telemetry surface */
+.noc-glass-card {
+  position: relative;
+  background: linear-gradient(155deg, rgba(16, 24, 46, 0.84) 0%, rgba(10, 15, 30, 0.78) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.noc-glass-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    280px circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
+    rgba(var(--noc-accent-rgb), 0.45),
+    transparent 65%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.noc-glass-card:hover::before {
+  opacity: 1;
+}
+
+.noc-glass-card[data-severity='critical'] {
+  border-color: rgba(255, 59, 92, 0.45);
+  box-shadow: 0 0 28px -8px rgba(255, 59, 92, 0.32);
+}
+
+.noc-glass-card[data-severity='warning'] {
+  border-color: rgba(255, 179, 0, 0.35);
+}
+
+/* Keyframes */
+@keyframes nocPulseRing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes nocRadarSweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nocScanBeam {
+  0% {
+    transform: translateY(-10%);
+    opacity: 0.2;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0.2;
+  }
+}
+
+@keyframes nocDashFlow {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+@keyframes nocDashFlowReverse {
+  to {
+    stroke-dashoffset: 48;
+  }
+}
+
+@keyframes nocBeaconBlink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes nocFloatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes nocViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nocCardPop {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.noc-view-enter {
+  animation: none;
+}
+
+.noc-card-pop {
+  animation: none;
+}
+
+/* Opt in to persistent ambient motion only when user allows motion and didn't enable reduced effects */
+@media (prefers-reduced-motion: no-preference) {
+  body:not([data-reduced-effects='true']) .noc-view-enter {
+    animation: nocViewEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  body:not([data-reduced-effects='true']) .noc-card-pop {
+    animation: nocCardPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  body:not([data-reduced-effects='true']) .noc-pulse-ring {
+    animation: nocPulseRing 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+  }
+
+  body:not([data-reduced-effects='true']) .noc-radar-sweep {
+    animation: nocRadarSweep 8s linear infinite;
+  }
+
+  body:not([data-reduced-effects='true']) .noc-scan-beam {
+    animation: nocScanBeam 2.6s ease-in-out infinite;
+  }
+
+  body:not([data-reduced-effects='true']) .noc-dash-flow {
+    stroke-dasharray: 6 10;
+    animation: nocDashFlow 1.6s linear infinite;
+  }
+
+  body:not([data-reduced-effects='true']) .noc-dash-flow-fast {
+    stroke-dasharray: 8 8;
+    animation: nocDashFlow 0.75s linear infinite;
+  }
+
+  body:not([data-reduced-effects='true']) .noc-beacon-blink {
+    animation: nocBeaconBlink 1.5s ease-in-out infinite;
+  }
+}

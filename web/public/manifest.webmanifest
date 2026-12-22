@@ -1,0 +1,60 @@
+{
+  "name": "VPS Monitor | Telemetry Ops",
+  "short_name": "VPS Monitor",
+  "description": "Centro de Operaciones y Telemetría en Tiempo Real",
+  "id": "/?source=pwa",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#060913",
+  "theme_color": "#060913",
+  "categories": ["utilities", "productivity", "developer tools"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Command Center",
+      "short_name": "NOC Center",
+      "url": "/?view=overview",
+      "description": "Panel principal de telemetría y salud"
+    },
+    {
+      "name": "Topología Viva",
+      "short_name": "Topología",
+      "url": "/?view=topology",
+      "description": "Malla interactiva de contenedores y servicios"
+    },
+    {
+      "name": "Modo Wallboard TV",
+      "short_name": "Wallboard",
+      "url": "/?view=overview&wallboard=true",
+      "description": "Modo pantalla completa para monitores y TV"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+allowBuilds:
+  esbuild: true
+  '@whiskeysockets/baileys': true
+  protobufjs: true
+  '@parcel/watcher': false
+  '@swc/core': true

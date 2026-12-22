@@ -1,0 +1,21 @@
+services:
+  monitor:
+    build: .
+    container_name: vps_monitor
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 5050
+      WHATSAPP_DATA_DIR: /usr/src/app/data/whatsapp
+    ports:
+      # Solo desde el propio servidor: publicalo a Internet con un proxy que ponga HTTPS
+      - "127.0.0.1:5050:5050"
+    volumes:
+      # Da acceso a la API de Docker. ":ro" no la limita a lectura: ver "Seguridad" en el README
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Sesión de WhatsApp, reglas de alertas e historial
+      - monitor_data:/usr/src/app/data/whatsapp
+    mem_limit: 384m
+
+volumes:
+  monitor_data:

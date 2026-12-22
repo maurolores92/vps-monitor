@@ -1,3 +1,4 @@
+import type { Boom } from '@hapi/boom';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Server as SocketIOServer } from 'socket.io';
@@ -5,6 +6,7 @@ import QRCode from 'qrcode';
 import pino from 'pino';
 import type * as BaileysTypes from '@whiskeysockets/baileys';
 import { envConfig } from '../config/env';
+import { errorMessage } from '../shared/errors';
 
 export type WhatsappConnectionStatus =
   | 'disconnected'
@@ -318,7 +320,7 @@ export class WhatsappService {
       const sock = baileys.makeWASocket({
         auth: state,
         version,
-        logger: pino({ level: 'silent' }) as any,
+        logger: pino({ level: 'silent' }),
         browser: baileys.Browsers.ubuntu('VPS Monitor'),
         syncFullHistory: false,
         markOnlineOnConnect: false,
@@ -351,9 +353,9 @@ export class WhatsappService {
               '[WhatsApp] Nuevo código QR generado. Esperando escaneo desde Configuración...',
             );
             this.emitStatus();
-          } catch (err: any) {
+          } catch (err) {
             this.lastError =
-              err?.message || 'Error generando imagen del código QR';
+              errorMessage(err, 'Error generando imagen del código QR');
             this.status = 'error';
             this.emitStatus();
           }
@@ -375,16 +377,16 @@ export class WhatsappService {
 
           try {
             await this.refreshGroups();
-          } catch (err: any) {
+          } catch (err) {
             console.warn(
               '[WhatsApp] Conectado, pero falló la carga inicial de grupos:',
-              err?.message || err,
+              errorMessage(err),
             );
           }
         }
 
         if (connection === 'close') {
-          const statusCode = (lastDisconnect?.error as any)?.output?.statusCode;
+          const statusCode = (lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
           const loggedOut =
             statusCode === baileys.DisconnectReason.loggedOut ||
             statusCode === baileys.DisconnectReason.forbidden;
@@ -420,10 +422,10 @@ export class WhatsappService {
           this.scheduleReconnect();
         }
       });
-    } catch (err: any) {
+    } catch (err) {
       this.status = 'error';
       this.lastError =
-        err?.message || 'No se pudo inicializar el cliente de WhatsApp';
+        errorMessage(err, 'No se pudo inicializar el cliente de WhatsApp');
       console.error('[WhatsApp] Error al iniciar socket:', err);
       this.emitStatus();
     }

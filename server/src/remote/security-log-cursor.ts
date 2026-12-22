@@ -1,3 +1,7 @@
+import { errorDetails } from '../shared/errors';
+import { readRows } from './security-records';
+import type { QueryParams, SecurityLog, SecurityResponse, SecuritySummary } from './security-records';
+
 export interface SecurityLogCursorState {
   /** Último id de log procesado. null = todavía no se inicializó. */
   lastSeenId: number | null;
@@ -6,23 +10,23 @@ export interface SecurityLogCursorState {
 }
 
 export interface SecurityLogBatch {
-  errorLogs: any[];
-  clientErrorLogs: any[];
-  recentLogs: any[];
-  summary: any | null;
+  errorLogs: SecurityLog[];
+  clientErrorLogs: SecurityLog[];
+  recentLogs: SecurityLog[];
+  summary: SecuritySummary | null;
   mode: 'cursor' | 'legacy';
   /** true si se cortó por el límite de páginas y quedan eventos pendientes. */
   truncated: boolean;
 }
 
-type ProxyGet = (query: Record<string, any>) => Promise<any>;
+type ProxyGet = (query: QueryParams) => Promise<SecurityResponse>;
 
 const PAGE_SIZE = 100;
 const MAX_PAGES_PER_CYCLE = 10;
 
-const toId = (item: any) => Number(item?.id || 0);
-const is5xx = (item: any) => Number(item?.statusCode || 0) >= 500;
-const is4xx = (item: any) => {
+const toId = (item: SecurityLog) => Number(item?.id || 0);
+const is5xx = (item: SecurityLog) => Number(item?.statusCode || 0) >= 500;
+const is4xx = (item: SecurityLog) => {
   const code = Number(item?.statusCode || 0);
   return code >= 400 && code < 500;
 };
@@ -33,8 +37,8 @@ export const createCursorState = (): SecurityLogCursorState => ({
 });
 
 const splitBatch = (
-  logs: any[],
-  summary: any,
+  logs: SecurityLog[],
+  summary: SecuritySummary | null | undefined,
   mode: SecurityLogBatch['mode'],
   truncated = false,
 ): SecurityLogBatch => ({
@@ -53,19 +57,18 @@ const fetchLegacyBatch = async (proxyGet: ProxyGet): Promise<SecurityLogBatch> =
     proxyGet({ page: 0, pageSize: 50, onlyPublic: 'true', statusGroup: '4XX' }),
     proxyGet({ page: 0, pageSize: 25, onlyPublic: 'true' }),
   ]);
-  const asArray = (r: any) => (Array.isArray(r?.data) ? r.data : []);
   return {
-    errorLogs: asArray(errorsResp),
-    clientErrorLogs: asArray(clientErrorsResp),
-    recentLogs: asArray(logsResp),
+    errorLogs: readRows<SecurityLog>(errorsResp),
+    clientErrorLogs: readRows<SecurityLog>(clientErrorsResp),
+    recentLogs: readRows<SecurityLog>(logsResp),
     summary: logsResp?.summary ?? null,
     mode: 'legacy',
     truncated: false,
   };
 };
 
-const isUnsupportedCursorError = (err: any) =>
-  Number(err?.statusCode) === 400 || Number(err?.statusCode) === 422;
+const isUnsupportedCursorError = (err: unknown) =>
+  [400, 422].includes(Number(errorDetails(err).statusCode));
 
 /**
  * Lee todos los logs nuevos desde el último id visto, paginando en orden
@@ -79,17 +82,17 @@ export const fetchSecurityLogBatch = async (
 
   if (state.lastSeenId === null) {
     const latest = await proxyGet({ page: 0, pageSize: 25, onlyPublic: 'true' });
-    const rows: any[] = Array.isArray(latest?.data) ? latest.data : [];
+    const rows = readRows<SecurityLog>(latest);
     state.lastSeenId = rows.reduce((max, r) => Math.max(max, toId(r)), 0);
     return splitBatch(rows, latest?.summary, 'cursor');
   }
 
-  const collected: any[] = [];
-  let summary: any = null;
+  const collected: SecurityLog[] = [];
+  let summary: SecuritySummary | null = null;
   let cursor = state.lastSeenId;
 
   for (let pageIdx = 0; pageIdx < MAX_PAGES_PER_CYCLE; pageIdx += 1) {
-    let resp: any;
+    let resp: SecurityResponse;
     try {
       resp = await proxyGet({
         sinceId: cursor,
@@ -106,7 +109,7 @@ export const fetchSecurityLogBatch = async (
       throw err;
     }
 
-    const rows: any[] = Array.isArray(resp?.data) ? resp.data : [];
+    const rows = readRows<SecurityLog>(resp);
     // Un backend viejo ignora `sinceId` y devuelve filas ya vistas: no hay cursor.
     if (rows.some((r) => toId(r) <= cursor)) {
       state.cursorSupported = false;

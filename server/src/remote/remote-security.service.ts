@@ -1,3 +1,6 @@
+import { errorDetails, errorMessage } from '../shared/errors';
+import type { QueryParams, SecurityResponse } from './security-records';
+
 export type RemoteConnectionState =
   | 'unconfigured'
   | 'checking'
@@ -61,7 +64,7 @@ interface DetailedRemoteError extends Error {
 }
 
 interface FetchMetaResult {
-  payload: any;
+  payload: SecurityResponse;
   statusCode: number;
   statusText: string;
   latencyMs: number;
@@ -70,7 +73,14 @@ interface FetchMetaResult {
 
 const REQUEST_TIMEOUT_MS = 5000;
 
-function extractNetworkCause(err: any): NetworkCauseInfo | undefined {
+/** Un error de red puede traer la causa real anidada en `cause` o en `errors`. */
+interface NestedNetworkError extends NetworkCauseInfo {
+  cause?: NestedNetworkError;
+  errors?: NestedNetworkError[];
+}
+
+function extractNetworkCause(rawError: unknown): NetworkCauseInfo | undefined {
+  const err = rawError as NestedNetworkError | null | undefined;
   const rawCause = err?.cause ?? err;
   if (!rawCause || typeof rawCause !== 'object') {
     return undefined;
@@ -189,8 +199,8 @@ export interface SecurityDataSource {
     connection: { status: RemoteConnectionState; lastError: string | null } & Record<string, unknown>;
   } & Record<string, unknown>;
   checkConnection(origin?: 'startup' | 'manual'): Promise<RemoteConnectionCheckResult>;
-  proxyGet(remotePath: string, queryParams?: Record<string, any>): Promise<any>;
-  proxyMutate(method: 'POST' | 'DELETE', remotePath: string, body?: unknown): Promise<any>;
+  proxyGet(remotePath: string, queryParams?: QueryParams): Promise<SecurityResponse>;
+  proxyMutate(method: 'POST' | 'DELETE', remotePath: string, body?: unknown): Promise<unknown>;
 }
 
 export class RemoteSecurityService implements SecurityDataSource {
@@ -319,7 +329,7 @@ export class RemoteSecurityService implements SecurityDataSource {
         errorKind: null,
         message: `Conectado exitosamente (HTTP ${res.statusCode} en ${res.latencyMs}ms)`,
       };
-    } catch (err: any) {
+    } catch (err) {
       const detailed = err as DetailedRemoteError;
       this.recordFailure(detailed);
       this.logDetailedError(detailed, origin);
@@ -344,7 +354,7 @@ export class RemoteSecurityService implements SecurityDataSource {
     method: 'POST' | 'DELETE',
     remotePath: string,
     body?: unknown,
-  ): Promise<any> {
+  ): Promise<unknown> {
     try {
       const res = await this.performGet(remotePath, {}, method, body);
       this.recordSuccess(res);
@@ -352,7 +362,7 @@ export class RemoteSecurityService implements SecurityDataSource {
         `[${this.target.label}] [OK] ${method} ${remotePath} -> HTTP ${res.statusCode} (${res.latencyMs}ms)`,
       );
       return res.payload;
-    } catch (err: any) {
+    } catch (err) {
       this.logDetailedError(err as DetailedRemoteError, `${method} ${remotePath}`);
       throw err;
     }
@@ -360,8 +370,8 @@ export class RemoteSecurityService implements SecurityDataSource {
 
   async proxyGet(
     remotePath: string,
-    queryParams: Record<string, any> = {},
-  ): Promise<any> {
+    queryParams: QueryParams = {},
+  ): Promise<SecurityResponse> {
     const wasDisconnected = this.lastState === 'disconnected';
     const tag = `[${this.target.label}]`;
 
@@ -380,7 +390,7 @@ export class RemoteSecurityService implements SecurityDataSource {
       }
 
       return res.payload;
-    } catch (err: any) {
+    } catch (err) {
       const detailed = err as DetailedRemoteError;
       this.recordFailure(detailed);
       this.logDetailedError(detailed, `GET ${remotePath}`);
@@ -445,7 +455,7 @@ export class RemoteSecurityService implements SecurityDataSource {
 
   private buildTargetUrl(
     remotePath: string,
-    queryParams: Record<string, any> = {},
+    queryParams: QueryParams = {},
   ): string {
     const apiUrl = this.target.apiUrl;
     const normalizedPath = remotePath.startsWith('/')
@@ -490,7 +500,7 @@ export class RemoteSecurityService implements SecurityDataSource {
 
   private async performGet(
     remotePath: string,
-    queryParams: Record<string, any> = {},
+    queryParams: QueryParams = {},
     method: 'GET' | 'POST' | 'DELETE' = 'GET',
     body?: unknown,
   ): Promise<FetchMetaResult> {
@@ -527,7 +537,7 @@ export class RemoteSecurityService implements SecurityDataSource {
 
       const latencyMs = Date.now() - startedAt;
       let rawText = '';
-      let payload: any = {};
+      let payload: SecurityResponse = {};
       let jsonValid = true;
 
       if (typeof response.text === 'function') {
@@ -586,14 +596,14 @@ export class RemoteSecurityService implements SecurityDataSource {
         latencyMs,
         targetUrl: url,
       };
-    } catch (err: any) {
+    } catch (err) {
       const latencyMs = Date.now() - startedAt;
 
       if (err && typeof err === 'object' && 'errorKind' in err) {
         throw err;
       }
 
-      if (err?.name === 'AbortError') {
+      if (errorDetails(err).name === 'AbortError') {
         throw createDetailedError({
           message: `Timeout consultando el backend de ${this.target.label} (${REQUEST_TIMEOUT_MS / 1000}s).`,
           statusCode: 504,
@@ -610,7 +620,7 @@ export class RemoteSecurityService implements SecurityDataSource {
         : '';
 
       throw createDetailedError({
-        message: `Error de red conectando con ${this.target.label}: ${err?.message || 'Fallo de conexión'}${causeSuffix}`,
+        message: `Error de red conectando con ${this.target.label}: ${errorMessage(err, 'Fallo de conexión')}${causeSuffix}`,
         statusCode: 502,
         errorKind: 'NETWORK_ERROR',
         targetUrl: url,

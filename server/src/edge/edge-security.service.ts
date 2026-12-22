@@ -18,6 +18,8 @@ import {
   type EdgeEventInput,
   type TraefikLogLine,
 } from './traefik-access-log.util';
+import { errorMessage } from '../shared/errors';
+import type { QueryParams, SecurityResponse } from '../remote/security-records';
 
 export const EDGE_TARGET_ID = 'edge';
 export const EDGE_TARGET_LABEL = 'Borde (Traefik)';
@@ -200,8 +202,8 @@ export class EdgeSecurityService implements SecurityDataSource {
     let response: { statusCode: number; body: Buffer };
     try {
       response = await this.fetchLogs(this.options.containerName, sinceSec, tail);
-    } catch (err: any) {
-      this.markFailure('disconnected', `No se pudo leer Docker: ${err?.message || err}`);
+    } catch (err) {
+      this.markFailure('disconnected', `No se pudo leer Docker: ${errorMessage(err)}`);
       return;
     }
     this.lastLatencyMs = Date.now() - startedAt;
@@ -358,8 +360,8 @@ export class EdgeSecurityService implements SecurityDataSource {
       fs.renameSync(tmp, this.stateFile);
       this.dirty = false;
       this.lastSavedAt = nowMs;
-    } catch (err: any) {
-      this.logger.warn(`[${EDGE_TARGET_LABEL}] No se pudo guardar el estado: ${err?.message}`);
+    } catch (err) {
+      this.logger.warn(`[${EDGE_TARGET_LABEL}] No se pudo guardar el estado: ${errorMessage(err)}`);
     }
   }
 
@@ -418,7 +420,7 @@ export class EdgeSecurityService implements SecurityDataSource {
     };
   }
 
-  async proxyGet(remotePath: string, query: Record<string, any> = {}): Promise<any> {
+  async proxyGet(remotePath: string, query: QueryParams = {}): Promise<SecurityResponse> {
     switch (remotePath.split('?')[0]) {
       case '/security/access-logs':
         return this.getAccessLogs(query);
@@ -435,7 +437,7 @@ export class EdgeSecurityService implements SecurityDataSource {
     }
   }
 
-  async proxyMutate(): Promise<any> {
+  async proxyMutate(): Promise<never> {
     throw Object.assign(
       new Error(
         'El bloqueo de IPs en el borde (Traefik) todavía no está disponible: bloqueala desde uno de los proyectos conectados o en el firewall del servidor.',
@@ -444,7 +446,7 @@ export class EdgeSecurityService implements SecurityDataSource {
     );
   }
 
-  private filterEvents(query: Record<string, any>): EdgeEvent[] {
+  private filterEvents(query: QueryParams): EdgeEvent[] {
     const onlyPublic = String(query.onlyPublic ?? '') === 'true';
     const statusGroup = String(query.statusGroup || '').trim().toUpperCase();
     const countryCode = String(query.countryCode || '').trim().toUpperCase();
@@ -498,7 +500,7 @@ export class EdgeSecurityService implements SecurityDataSource {
     };
   }
 
-  getAccessLogs(query: Record<string, any> = {}, nowMs = Date.now()) {
+  getAccessLogs(query: QueryParams = {}, nowMs = Date.now()) {
     const page = Math.max(0, Number(query.page ?? 0) || 0);
     const pageSize = Math.min(200, Math.max(1, Number(query.pageSize ?? 25) || 25));
     const hasCursor = query.sinceId !== undefined && query.sinceId !== null && query.sinceId !== '';
@@ -531,7 +533,7 @@ export class EdgeSecurityService implements SecurityDataSource {
     };
   }
 
-  getIpSummary(query: Record<string, any> = {}) {
+  getIpSummary(query: QueryParams = {}) {
     const onlyPublic = String(query.onlyPublic ?? '') === 'true';
     const byIp = new Map<string, EdgeEvent[]>();
     for (const e of this.events) {
@@ -569,7 +571,7 @@ export class EdgeSecurityService implements SecurityDataSource {
     return { data: rows.slice(0, 500) };
   }
 
-  getCountrySummary(query: Record<string, any> = {}) {
+  getCountrySummary(query: QueryParams = {}) {
     const onlyPublic = String(query.onlyPublic ?? '') === 'true';
     const byCountry = new Map<string, EdgeEvent[]>();
     for (const e of this.events) {

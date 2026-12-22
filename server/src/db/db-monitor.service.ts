@@ -2,6 +2,7 @@ import net from 'node:net';
 import { Pool } from 'pg';
 import { DbMonitorTargetConfig, envConfig } from '../config/env';
 import type { ContainerMetricDto, MonitorSnapshotDto } from '../docker/docker-stats.util';
+import { errorMessage } from '../shared/errors';
 
 export interface DbSessionDto {
   pid: number;
@@ -72,8 +73,10 @@ export interface DatabasesStatusResponseDto {
   projects: ProjectDatabaseOverviewDto[];
 }
 
+type DbRow = Record<string, unknown>;
+
 export interface PoolLike {
-  query: (text: string) => Promise<{ rows: any[] }>;
+  query: (text: string) => Promise<{ rows: DbRow[] }>;
   end: () => Promise<void>;
 }
 
@@ -86,7 +89,7 @@ const DEFAULT_POOL_FACTORY = (connectionString: string): PoolLike => {
     statement_timeout: 5000,
   });
   pool.on('error', (err) => {
-    console.warn(`[DB Monitor] Pool idle client error: ${err?.message || err}`);
+    console.warn(`[DB Monitor] Pool idle client error: ${errorMessage(err)}`);
   });
   return pool;
 };
@@ -276,8 +279,8 @@ export class DbMonitorService {
         WHERE left(rolname, 3) <> 'pg_';
       `);
       return (res.rows || [])
-        .filter((r: any) => typeof r?.rolname === 'string' && r.rolname)
-        .map((r: any) => ({
+        .filter((r) => typeof r?.rolname === 'string' && r.rolname)
+        .map((r) => ({
           name: String(r.rolname),
           superuser: r.rolsuper === true || r.rolsuper === 't',
           canLogin: r.rolcanlogin === true || r.rolcanlogin === 't',
@@ -337,7 +340,7 @@ export class DbMonitorService {
       const publicIpsSet = new Set<string>();
       let publicConnections = 0;
 
-      const sessions: DbSessionDto[] = (activityRes.rows || []).map((row: any) => {
+      const sessions: DbSessionDto[] = (activityRes.rows || []).map((row) => {
         const clientAddr = row.client_addr
           ? String(row.client_addr).split('/')[0]
           : null;
@@ -372,7 +375,7 @@ export class DbMonitorService {
         (s) => s.state === 'active' && s.durationSec >= 5,
       );
 
-      const statsRow = dbStatsRes.rows?.[0] || {};
+      const statsRow: DbRow = dbStatsRes.rows?.[0] || {};
       const totalSizeMb = round2(Number(statsRow.total_bytes || 0) / (1024 * 1024));
 
       const dto: DbTargetMetricsDto = {
@@ -401,7 +404,7 @@ export class DbMonitorService {
 
       this.latestByProject.set(target.project, dto);
       return dto;
-    } catch (err: any) {
+    } catch (err) {
       const latencyMs = Date.now() - startedAt;
       const dto: DbTargetMetricsDto = {
         project: target.project,
@@ -409,7 +412,7 @@ export class DbMonitorService {
         reachable: false,
         targetHost,
         latencyMs,
-        error: err?.message || 'Error consultando PostgreSQL',
+        error: errorMessage(err, 'Error consultando PostgreSQL'),
         totalConnections: 0,
         activeConnections: 0,
         idleConnections: 0,

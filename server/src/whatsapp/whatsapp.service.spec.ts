@@ -60,7 +60,7 @@ describe('WhatsappService', () => {
 
   it('generates QR code, connects, lists groups, and sends test alert via Baileys mock', async () => {
     const ev = new EventEmitter();
-    const sentMessages: Array<{ jid: string; content: any }> = [];
+    const sentMessages: Array<{ jid: string; content: { text?: string } }> = [];
     const mockSock = {
       ev,
       user: { id: '5491112345678:1@s.whatsapp.net', name: 'Cuenta Admin' },
@@ -76,7 +76,7 @@ describe('WhatsappService', () => {
           participants: [{}, {}],
         },
       }),
-      sendMessage: jest.fn(async (jid: string, content: any) => {
+      sendMessage: jest.fn(async (jid: string, content: { text?: string }) => {
         sentMessages.push({ jid, content });
       }),
       end: jest.fn(),

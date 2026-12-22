@@ -4,6 +4,7 @@ import type { SecurityDataSource } from '../remote/remote-security.service';
 import type { WhatsappService } from '../whatsapp/whatsapp.service';
 import type { AlertEventDto, AlertMonitorService } from './alert-monitor.service';
 import type { TlsCertStatus } from './alert-monitor.service';
+import { errorMessage } from '../shared/errors';
 
 export interface RemoteDailyStats {
   label: string;
@@ -120,8 +121,8 @@ export class DailySummaryService {
     this.deps.alertService.setMeta(LAST_SENT_META_KEY, date);
     try {
       await this.sendNow(nowMs);
-    } catch (err: any) {
-      console.warn(`[DailySummary] No se pudo enviar el resumen diario: ${err?.message}`);
+    } catch (err) {
+      console.warn(`[DailySummary] No se pudo enviar el resumen diario: ${errorMessage(err)}`);
     }
   }
 
@@ -160,7 +161,7 @@ export class DailySummaryService {
         pageSize: 1,
         onlyPublic: 'true',
       });
-      const s = resp?.summary || {};
+      const s = resp?.summary ?? {};
       const num = (v: unknown) => (v === undefined || v === null ? null : Number(v));
       return {
         label,
@@ -170,14 +171,14 @@ export class DailySummaryService {
         errors5xx24h: num(s.errors5xx24h),
         error: null,
       };
-    } catch (err: any) {
+    } catch (err) {
       return {
         label,
         failedLogins24h: null,
         uniquePublicIps24h: null,
         uniqueCountries24h: null,
         errors5xx24h: null,
-        error: err?.message || 'error',
+        error: errorMessage(err, 'error'),
       };
     }
   }

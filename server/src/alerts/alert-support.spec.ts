@@ -1,5 +1,6 @@
 import { buildCombinedMessage } from './alert-dispatch-batcher';
 import { buildDefaultAlertConfig, normalizeAlertConfig } from './alert-config';
+import type { AlertSeverity } from './alert-monitor.service';
 import { buildDailySummaryMessage, toLocalParts } from './daily-summary.service';
 
 describe('normalizeAlertConfig', () => {
@@ -44,10 +45,10 @@ describe('daily summary', () => {
 
   it('summarizes last 24h alerts, peaks and remote stats', () => {
     const nowMs = Date.UTC(2026, 11, 5, 11);
-    const event = (severity: string, title: string, hoursAgo: number, key = 'k') => ({
+    const event = (severity: AlertSeverity, title: string, hoursAgo: number, key = 'k') => ({
       id: title,
       key,
-      severity: severity as any,
+      severity,
       category: 'security' as const,
       source: 'Tienda',
       title,
@@ -68,8 +69,8 @@ describe('daily summary', () => {
       ],
       activeIncidents: ['vps-disk-high'],
       metrics: [
-        { timestamp: '', hostCpuPercent: 40, hostRamUsedMb: 2000, hostRamTotalMb: 4000, containersRunning: 5, perContainer: {} } as any,
-        { timestamp: '', hostCpuPercent: 91, hostRamUsedMb: 3000, hostRamTotalMb: 4000, containersRunning: 5, perContainer: {} } as any,
+        { timestamp: '', hostCpuPercent: 40, hostRamUsedMb: 2000, hostRamTotalMb: 4000, containersRunning: 5, perContainer: {} },
+        { timestamp: '', hostCpuPercent: 91, hostRamUsedMb: 3000, hostRamTotalMb: 4000, containersRunning: 5, perContainer: {} },
       ],
       diskPercent: 87.4,
       containersRunning: 12,

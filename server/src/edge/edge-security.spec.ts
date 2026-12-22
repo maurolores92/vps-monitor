@@ -11,6 +11,10 @@ import {
   parseTraefikAccessLine,
   splitDockerLogLines,
 } from './traefik-access-log.util';
+import { readRows } from '../remote/security-records';
+import type { IpSummary, SecurityLog } from '../remote/security-records';
+import { mockOf } from '../testing/mock-of';
+import type { WhatsappService } from '../whatsapp/whatsapp.service';
 
 /** Bloque de `docker logs` multiplexado (stdout, sin TTY). */
 const frame = (text: string) => {
@@ -188,11 +192,11 @@ describe('EdgeSecurityService', () => {
     const countries = await service.proxyGet('/security/country-summary', { onlyPublic: 'true' });
 
     // Assert
-    expect(cursor.data.map((r: any) => r.id)).toEqual([2, 3]);
+    expect(readRows<SecurityLog>(cursor).map((r) => r.id)).toEqual([2, 3]);
     expect(cursor.summary).toBeUndefined();
-    expect(ips.data[0]).toEqual(expect.objectContaining({ ipAddress: '181.1.2.3', countryCode: 'AR' }));
-    expect(ips.data[1]).toEqual(expect.objectContaining({ ipAddress: '45.9.1.2', totalEvents: 2, clientErrorCount: 2 }));
-    expect(countries.data[0]).toEqual(expect.objectContaining({ countryCode: 'RU', uniqueIps: 1, totalEvents: 2 }));
+    expect(readRows<IpSummary>(ips)[0]).toEqual(expect.objectContaining({ ipAddress: '181.1.2.3', countryCode: 'AR' }));
+    expect(readRows<IpSummary>(ips)[1]).toEqual(expect.objectContaining({ ipAddress: '45.9.1.2', totalEvents: 2, clientErrorCount: 2 }));
+    expect(readRows(countries)[0]).toEqual(expect.objectContaining({ countryCode: 'RU', uniqueIps: 1, totalEvents: 2 }));
   });
 
   it('informa si el proxy no existe o si falta activar el access log, sin lanzar', async () => {
@@ -254,13 +258,13 @@ describe('EdgeSecurityService', () => {
     let body = frame(accessLine('2026-12-05T10:00:01Z', { ClientHost: '181.1.2.3' }));
     const { service: edge } = createService(async () => ({ statusCode: 200, body }));
     const sent: string[] = [];
-    const whatsapp: any = {
+    const whatsapp = mockOf<WhatsappService>({
       getConfig: () => ({ alertsEnabled: true, selectedGroupId: 'g@g.us', selectedGroupName: 'Alertas', updatedAt: null }),
       getStatus: () => ({ status: 'connected' }),
       sendAlertMessage: jest.fn(async (msg: string) => {
         sent.push(msg);
       }),
-    };
+    });
     const alerts = new AlertMonitorService(whatsapp, [{ id: 'edge', label: 'Borde (Traefik)', service: edge }], tmpDir);
     const t0 = Date.parse('2026-12-05T10:01:00Z');
     await edge.poll(t0);

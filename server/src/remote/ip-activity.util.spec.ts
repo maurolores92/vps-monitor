@@ -21,7 +21,7 @@ describe('fetchIpActivity', () => {
       ],
     });
 
-    const activity = await fetchIpActivity({ proxyGet } as any, '1.2.3.4');
+    const activity = await fetchIpActivity({ proxyGet }, '1.2.3.4');
 
     expect(activity.total).toBe(3);
     expect(activity.truncated).toBe(false);
@@ -40,14 +40,14 @@ describe('fetchIpActivity', () => {
 
   it('corta en 1000 registros y avisa que hay más', async () => {
     const proxyGet = jest.fn().mockResolvedValue({ data: Array.from({ length: 200 }, () => row({})) });
-    const activity = await fetchIpActivity({ proxyGet } as any, '1.2.3.4');
+    const activity = await fetchIpActivity({ proxyGet }, '1.2.3.4');
     expect(proxyGet).toHaveBeenCalledTimes(5);
     expect(activity.total).toBe(1000);
     expect(activity.truncated).toBe(true);
   });
 
   it('sin registros devuelve un resumen vacío', async () => {
-    const activity = await fetchIpActivity({ proxyGet: async () => ({ data: [] }) } as any, '1.2.3.4');
+    const activity = await fetchIpActivity({ proxyGet: async () => ({ data: [] }) }, '1.2.3.4');
     expect(activity).toMatchObject({ total: 0, urls: [], recent: [], lastSeenAt: null });
   });
 });

@@ -1,3 +1,6 @@
+import { readRows } from './security-records';
+import type { QueryParams, SecurityLog, SecurityResponse } from './security-records';
+
 export const DEFAULT_IGNORED_4XX_PATHS: string[] = [
   '/api/images/',
   '/api/auth/me',
@@ -67,10 +70,10 @@ export function isIgnoredSecurityLog(
 }
 
 export async function fetchFilteredRemoteSecurityLogs(
-  fetchPage: (query: Record<string, any>) => Promise<any>,
-  query: Record<string, any>,
+  fetchPage: (query: QueryParams) => Promise<SecurityResponse>,
+  query: QueryParams,
   rules: string[],
-): Promise<any> {
+): Promise<SecurityResponse & { hiddenIgnoredCount?: number }> {
   const requestedPage = Math.max(0, Number(query.page ?? 0) || 0);
   const requestedPageSize = Math.min(
     100,
@@ -85,9 +88,9 @@ export async function fetchFilteredRemoteSecurityLogs(
   const neededForPage = (requestedPage + 1) * requestedPageSize;
   const maxRemotePages = 5;
 
-  const collected: any[] = [];
+  const collected: SecurityLog[] = [];
   let hiddenIgnoredCount = 0;
-  let firstResp: any = null;
+  let firstResp: SecurityResponse | null = null;
   let remoteExhausted = false;
 
   for (let remotePage = 0; remotePage < maxRemotePages; remotePage += 1) {
@@ -100,7 +103,7 @@ export async function fetchFilteredRemoteSecurityLogs(
       firstResp = resp;
     }
 
-    const rows: any[] = Array.isArray(resp?.data) ? resp.data : [];
+    const rows = readRows<SecurityLog>(resp);
     for (const row of rows) {
       if (isIgnoredSecurityLog(row, rules)) {
         hiddenIgnoredCount += 1;

@@ -1,5 +1,43 @@
 import fs from 'node:fs';
 
+/** Subconjunto de `GET /containers/json` que usamos. */
+export interface DockerContainer {
+  Id: string;
+  Names?: string[];
+  Image?: string;
+  Labels?: Record<string, string>;
+  State?: string;
+  Status?: string;
+  Created?: number;
+  Ports?: DockerPort[];
+}
+
+export interface DockerPort {
+  IP?: string;
+  PublicPort?: number;
+  Type?: string;
+}
+
+interface DockerCpuStats {
+  cpu_usage?: { total_usage?: number };
+  system_cpu_usage?: number;
+  online_cpus?: number;
+}
+
+/** Subconjunto de `GET /containers/{id}/stats` que usamos (cgroup v1 y v2). */
+export interface DockerStats {
+  cpu_stats?: DockerCpuStats;
+  precpu_stats?: DockerCpuStats;
+  memory_stats?: {
+    usage?: number;
+    limit?: number;
+    stats?: { inactive_file?: number; cache?: number };
+  };
+  networks?: Record<string, { rx_bytes?: number; tx_bytes?: number }>;
+  blkio_stats?: { io_service_bytes_recursive?: Array<{ op?: string; value?: number }> | null };
+  pids_stats?: { current?: number };
+}
+
 export interface ContainerMetricDto {
   id: string;
   shortId: string;
@@ -71,7 +109,7 @@ export function bytesToMb(bytes?: number | null): number {
  * En Docker, system_cpu_usage acumula el tiempo de todos los núcleos, por lo que
  * (cpuDelta / systemDelta) * 100 ya representa el % sobre el total de vCPUs del servidor.
  */
-export function calculateCpuPercent(rawStats: any): number {
+export function calculateCpuPercent(rawStats: DockerStats): number {
   const cpuTotal = Number(rawStats?.cpu_stats?.cpu_usage?.total_usage || 0);
   const preCpuTotal = Number(
     rawStats?.precpu_stats?.cpu_usage?.total_usage || 0,
@@ -93,7 +131,7 @@ export function calculateCpuPercent(rawStats: any): number {
  * Calcula RAM activa utilizada descontando page cache (compatible con cgroup v1 y cgroup v2).
  */
 export function calculateMemoryStats(
-  rawStats: any,
+  rawStats: DockerStats,
   hostTotalMemBytes = 0,
 ): { ramUsedMb: number; ramLimitMb: number; ramPercent: number } {
   const usage = Number(rawStats?.memory_stats?.usage || 0);
@@ -113,12 +151,12 @@ export function calculateMemoryStats(
   return { ramUsedMb, ramLimitMb, ramPercent };
 }
 
-export function sumNetworkIo(rawStats: any): { netRxMb: number; netTxMb: number } {
+export function sumNetworkIo(rawStats: DockerStats): { netRxMb: number; netTxMb: number } {
   const networks = rawStats?.networks || {};
   let rxBytes = 0;
   let txBytes = 0;
 
-  for (const iface of Object.values(networks) as any[]) {
+  for (const iface of Object.values(networks)) {
     rxBytes += Number(iface?.rx_bytes || 0);
     txBytes += Number(iface?.tx_bytes || 0);
   }
@@ -129,7 +167,7 @@ export function sumNetworkIo(rawStats: any): { netRxMb: number; netTxMb: number 
   };
 }
 
-export function sumBlockIo(rawStats: any): {
+export function sumBlockIo(rawStats: DockerStats): {
   blockReadMb: number;
   blockWriteMb: number;
 } {
@@ -418,8 +456,8 @@ const PUBLIC_BIND_ADDRESSES = new Set(['0.0.0.0', '::', '']);
 export function extractPublicPorts(rawPorts: unknown): string[] {
   if (!Array.isArray(rawPorts)) return [];
   const ports = rawPorts
-    .filter((p: any) => p?.PublicPort && PUBLIC_BIND_ADDRESSES.has(String(p?.IP ?? '')))
-    .map((p: any) => `${p.PublicPort}/${String(p?.Type || 'tcp')}`);
+    .filter((p: DockerPort) => p?.PublicPort && PUBLIC_BIND_ADDRESSES.has(String(p?.IP ?? '')))
+    .map((p: DockerPort) => `${p.PublicPort}/${String(p?.Type || 'tcp')}`);
   return Array.from(new Set(ports));
 }
 

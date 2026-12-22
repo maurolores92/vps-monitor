@@ -80,11 +80,11 @@ export function AlertRulesSection({ liveAlertsStatus, onAlertsStatusChange }: Pr
         setIgnoredPathsInput((res.config.ignored4xxPaths || []).join(', '))
         onAlertsStatusChange(res)
       })
-      .catch((err: any) => {
+      .catch((err: unknown) => {
         if (active) {
           setFeedback({
             severity: 'error',
-            message: err?.message || 'No se pudieron cargar las reglas de alertas',
+            message: err instanceof Error ? err.message : 'No se pudieron cargar las reglas de alertas',
           })
         }
       })
@@ -127,10 +127,10 @@ export function AlertRulesSection({ liveAlertsStatus, onAlertsStatusChange }: Pr
         severity: 'success',
         message: 'Reglas de alertas automáticas guardadas correctamente.',
       })
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFeedback({
         severity: 'error',
-        message: err?.message || 'No se pudieron guardar las reglas de alertas',
+        message: err instanceof Error ? err.message : 'No se pudieron guardar las reglas de alertas',
       })
     } finally {
       setSaving(false)

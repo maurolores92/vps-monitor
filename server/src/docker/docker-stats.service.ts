@@ -7,6 +7,8 @@ import {
   calculateCpuPercent,
   calculateMemoryStats,
   ContainerMetricDto,
+  type DockerContainer,
+  type DockerStats,
   countEffectiveStoppedContainers,
   detectProjectGroup,
   extractPublicPorts,
@@ -19,6 +21,18 @@ import {
   sumBlockIo,
   sumNetworkIo,
 } from './docker-stats.util';
+
+interface DockerContainerDetail {
+  HostConfig?: { Privileged?: boolean };
+}
+
+interface DockerInfo {
+  Name?: string;
+  OperatingSystem?: string;
+  ServerVersion?: string;
+  NCPU?: number;
+  MemTotal?: number;
+}
 
 async function mapWithConcurrency<T, R>(
   items: T[],
@@ -60,7 +74,7 @@ export class DockerStatsService {
   /**
    * Ejecuta únicamente peticiones GET de solo lectura contra /var/run/docker.sock.
    */
-  private dockerGetJson<T = any>(apiPath: string, timeoutMs = 2500): Promise<T> {
+  private dockerGetJson<T>(apiPath: string, timeoutMs = 2500): Promise<T> {
     return new Promise((resolve, reject) => {
       const req = http.request(
         {
@@ -105,7 +119,7 @@ export class DockerStatsService {
    * Inspecciona solo los contenedores que no vimos antes para conocer
    * HostConfig.Privileged (no viene en /containers/json).
    */
-  private async inspectNewContainers(rawContainers: any[]) {
+  private async inspectNewContainers(rawContainers: DockerContainer[]) {
     const pending = rawContainers
       .map((c) => String(c?.Id || ''))
       .filter((id) => id && !this.privilegedById.has(id))
@@ -113,7 +127,7 @@ export class DockerStatsService {
 
     await mapWithConcurrency(pending, 3, async (id) => {
       try {
-        const detail = await this.dockerGetJson<any>(`/containers/${id}/json`, 2500);
+        const detail = await this.dockerGetJson<DockerContainerDetail>(`/containers/${id}/json`, 2500);
         this.privilegedById.set(id, Boolean(detail?.HostConfig?.Privileged));
       } catch {
         // se reintenta en el próximo ciclo
@@ -121,7 +135,7 @@ export class DockerStatsService {
     });
   }
 
-  private pruneInspectCache(rawContainers: any[]) {
+  private pruneInspectCache(rawContainers: DockerContainer[]) {
     const alive = new Set(rawContainers.map((c) => String(c?.Id || '')));
     for (const id of this.privilegedById.keys()) {
       if (!alive.has(id)) this.privilegedById.delete(id);
@@ -134,7 +148,7 @@ export class DockerStatsService {
       return this.cachedDockerInfo;
     }
 
-    const info = await this.dockerGetJson<any>('/info', 2000);
+    const info = await this.dockerGetJson<DockerInfo>('/info', 2000);
     this.cachedDockerInfo = {
       hostname: String(info?.Name || os.hostname()),
       osName: String(info?.OperatingSystem || os.type()),
@@ -233,17 +247,17 @@ export class DockerStatsService {
     try {
       const [hostInfo, rawContainers] = await Promise.all([
         this.getDockerHostInfo(),
-        this.dockerGetJson<any[]>('/containers/json?all=1', 2500),
+        this.dockerGetJson<DockerContainer[]>('/containers/json?all=1', 2500),
       ]);
 
       const running = rawContainers.filter(
         (c) => String(c?.State || '').toLowerCase() === 'running',
       );
 
-      const statsById = new Map<string, any>();
+      const statsById = new Map<string, DockerStats | null>();
       await mapWithConcurrency(running, 6, async (c) => {
         try {
-          const stats = await this.dockerGetJson<any>(
+          const stats = await this.dockerGetJson<DockerStats>(
             `/containers/${c.Id}/stats?stream=false`,
             3000,
           );

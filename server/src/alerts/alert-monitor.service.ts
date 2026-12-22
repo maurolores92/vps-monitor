@@ -41,6 +41,9 @@ import {
   isCheckableDomain,
   type DomainChecker,
 } from '../domains/domain-check.service';
+import { errorMessage } from '../shared/errors';
+import { readRows } from '../remote/security-records';
+import type { IpSummary, SecurityLog } from '../remote/security-records';
 
 export type AlertSeverity = 'critical' | 'warning' | 'info' | 'resolved';
 
@@ -1249,7 +1252,7 @@ export class AlertMonitorService {
       }
 
       const { errorLogs, clientErrorLogs, recentLogs } = batch;
-      const ipItems: any[] = Array.isArray(ipResp?.data) ? ipResp.data : [];
+      const ipItems = readRows<IpSummary>(ipResp);
       if (batch.truncated) {
         console.warn(`[Alerts] ${label}: ráfaga de eventos superior a 1000 por ciclo, se procesa el resto en el próximo.`);
       }
@@ -1405,7 +1408,7 @@ export class AlertMonitorService {
       );
       const dangerByIp = new Map<
         string,
-        { sample: any; reasons: Set<string>; count: number; notify: boolean }
+        { sample: SecurityLog; reasons: Set<string>; count: number; notify: boolean }
       >();
       const seenDangerIds = new Set<number>();
       for (const item of combinedLogs) {
@@ -1472,7 +1475,7 @@ export class AlertMonitorService {
       }
 
       // 2. Fuerza bruta y países inusuales por IP (ventana móvil de 5 min)
-      const ipMetaMap = new Map<string, any>();
+      const ipMetaMap = new Map<string, IpSummary>();
       const allowedSet = new Set(this.config.allowedCountries);
       for (const ip of ipItems) {
         const addr = String(ip?.ipAddress || '').trim();
@@ -1603,7 +1606,7 @@ export class AlertMonitorService {
             notifiable: number;
             codes: Set<number>;
             paths: Set<string>;
-            sample: any;
+            sample: SecurityLog;
           }
         >();
 
@@ -1706,7 +1709,7 @@ export class AlertMonitorService {
           }
         }
       }
-    } catch (err: any) {
+    } catch (err) {
       baseline.consecutiveFailures += 1;
       if (
         this.config.apiDownEnabled &&
@@ -1721,7 +1724,7 @@ export class AlertMonitorService {
           category: 'infrastructure',
           source: label,
           title: `Backend ${label} inaccesible`,
-          message: `🔴 *Sin conexión con backend de ${label}*\n• *Motivo:* ${err?.message || 'Error consultando API'}\n• *Fallos consecutivos:* ${baseline.consecutiveFailures}`,
+          message: `🔴 *Sin conexión con backend de ${label}*\n• *Motivo:* ${errorMessage(err, 'Error consultando API')}\n• *Fallos consecutivos:* ${baseline.consecutiveFailures}`,
           nowMs,
         });
       }
@@ -1973,8 +1976,8 @@ export class AlertMonitorService {
       try {
         await this.whatsappService.sendAlertMessage(params.message);
         sentViaWhatsapp = true;
-      } catch (err: any) {
-        whatsappError = err?.message || 'Error enviando mensaje por WhatsApp';
+      } catch (err) {
+        whatsappError = errorMessage(err, 'Error enviando mensaje por WhatsApp');
       }
     }
 
@@ -2057,8 +2060,8 @@ export class AlertMonitorService {
       try {
         await this.whatsappService.sendAlertMessage(dispatch.message);
         events.forEach((e) => (e.sentViaWhatsapp = true));
-      } catch (err: any) {
-        const msg = err?.message || 'Error enviando mensaje por WhatsApp';
+      } catch (err) {
+        const msg = errorMessage(err, 'Error enviando mensaje por WhatsApp');
         events.forEach((e) => (e.whatsappError = msg));
         if (dispatch.items.some((i) => i.severity !== 'resolved')) {
           this.undelivered.push({ title: dispatch.items[0].title, createdAt: nowMs });

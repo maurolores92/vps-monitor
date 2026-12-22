@@ -1,5 +1,6 @@
 /** Reemplaza al servidor en el modo demo: mismas rutas, datos en memoria y nada sale del navegador. */
 import type {
+  AlertRulesConfig,
   AlertsStatus,
   DatabasesStatusResponse,
   HistoryPoint,
@@ -238,7 +239,17 @@ function describeIp(logs: RemoteSecurityLogItem[], ip: string): IpActivity {
   }
 }
 
-function handleSecurity(target: string, action: string, param: string | undefined, method: string, params: URLSearchParams, body: any) {
+/** Cuerpo de los pedidos que atiende la demo: cada ruta usa solo sus campos. */
+interface DemoBody extends Partial<AlertRulesConfig> {
+  ipAddress?: string
+  reason?: string
+  durationHours?: number
+  key?: string
+  logout?: boolean
+  groupId?: string
+}
+
+function handleSecurity(target: string, action: string, param: string | undefined, method: string, params: URLSearchParams, body: DemoBody) {
   const project = DEMO_PROJECTS.find((p) => p.id === target)
   const logs = logsByTarget.get(target)
   if (!project || !logs) throw new Error('Proyecto remoto no soportado')
@@ -289,7 +300,7 @@ function handleSecurity(target: string, action: string, param: string | undefine
   }
 }
 
-function handle(method: string, url: URL, body: any): unknown {
+function handle(method: string, url: URL, body: DemoBody): unknown {
   const route = `${method} ${url.pathname}`
   const security = url.pathname.match(/^\/api\/remote\/([^/]+)\/security\/([^/]+)(?:\/(.+))?$/)
   if (security) {
@@ -358,12 +369,18 @@ export async function demoRequest<T>(path: string, options: RequestInit = {}): P
   return structuredClone(result) as T
 }
 
-type Listener = (payload: any) => void
+/** Eventos que emite la demo, con los mismos nombres que el servidor. */
+interface DemoEvents {
+  connect: undefined
+  'metrics:update': MonitorSnapshot
+}
+
+type Listener = (payload: never) => void
 
 /** Imita la parte de Socket.IO que usa el panel. */
 export function createDemoSocket() {
   const listeners = new Map<string, Listener>()
-  const emit = (event: string, payload?: unknown) => listeners.get(event)?.(payload)
+  const emit = <E extends keyof DemoEvents>(event: E, payload: DemoEvents[E]) => listeners.get(event)?.(payload as never)
   let timer: ReturnType<typeof setInterval> | undefined
 
   const socket = {
@@ -373,7 +390,7 @@ export function createDemoSocket() {
     },
     connect() {
       clearInterval(timer)
-      emit('connect')
+      emit('connect', undefined)
       timer = setInterval(() => {
         advanceContainers()
         emit('metrics:update', buildSnapshot())

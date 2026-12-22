@@ -1,4 +1,5 @@
 import tls from 'node:tls';
+import { errorDetails, errorMessage } from '../shared/errors';
 
 export interface DomainHttpCheckResult {
   domain: string;
@@ -68,17 +69,19 @@ export class NodeDomainChecker implements DomainChecker {
         latencyMs: Date.now() - startedAt,
         error: null,
       };
-    } catch (err: any) {
-      const cause = err?.cause?.code || err?.cause?.message;
+    } catch (err) {
+      const { name, cause: rawCause } = errorDetails(err);
+      const { code, message } = errorDetails(rawCause);
+      const cause = code || message;
       return {
         domain,
         ok: false,
         statusCode: null,
         latencyMs: Date.now() - startedAt,
         error:
-          err?.name === 'AbortError'
+          name === 'AbortError'
             ? `Timeout (${HTTP_TIMEOUT_MS / 1000}s)`
-            : `${err?.message || 'Error de red'}${cause ? ` [${cause}]` : ''}`,
+            : `${errorMessage(err, 'Error de red')}${cause ? ` [${cause}]` : ''}`,
       };
     } finally {
       clearTimeout(timer);
@@ -127,8 +130,8 @@ export class NodeDomainChecker implements DomainChecker {
       socket.once('timeout', () =>
         finish({ domain, ok: false, validTo: null, daysLeft: null, error: `Timeout TLS (${TLS_TIMEOUT_MS / 1000}s)` }),
       );
-      socket.once('error', (err: any) =>
-        finish({ domain, ok: false, validTo: null, daysLeft: null, error: err?.code || err?.message || 'Error TLS' }),
+      socket.once('error', (err: NodeJS.ErrnoException) =>
+        finish({ domain, ok: false, validTo: null, daysLeft: null, error: err.code || err.message || 'Error TLS' }),
       );
     });
   }

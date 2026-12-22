@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { readJsonFile, writeJsonFile } from '../alert-state-store';
+import type { SecurityLog } from '../../remote/security-records';
 
 export interface DetectedAlert {
   key: string;
@@ -8,6 +9,9 @@ export interface DetectedAlert {
   message: string;
   ip?: string;
 }
+
+/** Algunos backends no informan la fecha: en ese caso se usa la hora de lectura. */
+type AuthLog = Omit<SecurityLog, 'createdAt'> & { createdAt?: string };
 
 interface DetectorOptions {
   allowedCountries: string[];
@@ -24,9 +28,9 @@ const FAILURES_BEFORE_SUCCESS = 3;
 const PERMISSION_WINDOW_MS = 10 * 60 * 1000;
 const MAX_KNOWN_IPS_PER_USER = 30;
 
-const parseDetails = (raw: unknown): Record<string, any> => {
+const parseDetails = (raw: unknown): Record<string, unknown> => {
   if (!raw) return {};
-  if (typeof raw === 'object') return raw as Record<string, any>;
+  if (typeof raw === 'object') return raw as Record<string, unknown>;
   try {
     const parsed = JSON.parse(String(raw));
     return parsed && typeof parsed === 'object' ? parsed : {};
@@ -35,20 +39,20 @@ const parseDetails = (raw: unknown): Record<string, any> => {
   }
 };
 
-const eventTimeMs = (log: any, fallback: number) => {
+const eventTimeMs = (log: AuthLog, fallback: number) => {
   const t = new Date(log?.createdAt || '').getTime();
   return Number.isFinite(t) ? t : fallback;
 };
 
 const pruneWindow = (times: number[], cutoff: number) => times.filter((t) => t >= cutoff);
 
-export const isPrivilegedLogin = (log: any): boolean => {
+export const isPrivilegedLogin = (log: AuthLog): boolean => {
   const role = String(parseDetails(log?.details)?.role || '').toLowerCase();
   if (role) return role.includes('admin');
   return /admin/i.test(String(log?.usernameAttempted || ''));
 };
 
-const describeLocation = (log: any) =>
+const describeLocation = (log: AuthLog) =>
   [log?.city, log?.countryName].filter(Boolean).join(', ') || log?.countryCode || 'Desconocida';
 
 /**
@@ -71,12 +75,12 @@ export class RemoteAuthDetector {
   evaluate(
     targetId: string,
     label: string,
-    logs: any[],
+    logs: AuthLog[],
     options: DetectorOptions,
     nowMs = Date.now(),
   ): DetectedAlert[] {
     const lastId = this.lastProcessedId.get(targetId) ?? 0;
-    const uniqueById = new Map<number, any>();
+    const uniqueById = new Map<number, AuthLog>();
     for (const l of logs) {
       const id = Number(l?.id || 0);
       if (id > lastId) uniqueById.set(id, l);
@@ -120,7 +124,7 @@ export class RemoteAuthDetector {
   private evaluateSuccess(
     targetId: string,
     label: string,
-    log: any,
+    log: AuthLog,
     ip: string,
     at: number,
     options: DetectorOptions,
@@ -186,7 +190,7 @@ export class RemoteAuthDetector {
   }
 
   /** Aprende IPs de admins. La primera IP de un usuario se aprende sin alertar. */
-  private rememberAdminIp(targetId: string, log: any, ip: string): boolean {
+  private rememberAdminIp(targetId: string, log: AuthLog, ip: string): boolean {
     const userKey = `${targetId}|${String(log?.usernameAttempted || 'desconocido').toLowerCase()}`;
     const known = this.knownAdminIps[userKey] || [];
     if (known.includes(ip)) return false;
@@ -197,7 +201,7 @@ export class RemoteAuthDetector {
   private trackPermissionDeny(
     targetId: string,
     label: string,
-    log: any,
+    log: AuthLog,
     at: number,
     threshold: number,
   ): DetectedAlert | null {

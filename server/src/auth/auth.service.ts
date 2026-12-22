@@ -11,6 +11,15 @@ export interface MonitorUserPayload {
   role: 'superadmin';
 }
 
+declare global {
+  namespace Express {
+    interface Request {
+      /** Lo completa `requireMonitorAuth`. */
+      user?: MonitorUserPayload;
+    }
+  }
+}
+
 function timingSafeEquals(a: string, b: string): boolean {
   const hashA = crypto.createHash('sha256').update(a).digest();
   const hashB = crypto.createHash('sha256').update(b).digest();
@@ -118,7 +127,7 @@ export function requireMonitorAuth(
   const token = authHeader.slice(7).trim();
   try {
     const decoded = verifyMonitorToken(token);
-    (req as any).user = decoded;
+    req.user = decoded;
     next();
   } catch {
     res.status(401).json({ message: 'Token inválido o expirado' });

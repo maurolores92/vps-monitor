@@ -4,6 +4,9 @@ import path from 'node:path';
 import type { MonitorSnapshotDto } from '../docker/docker-stats.util';
 import type { DomainChecker } from '../domains/domain-check.service';
 import { AlertMonitorService, parseDockerUptimeSec } from './alert-monitor.service';
+import { mockOf } from '../testing/mock-of';
+import type { DbMonitorService } from '../db/db-monitor.service';
+import type { WhatsappService } from '../whatsapp/whatsapp.service';
 
 type C = {
   id?: string;
@@ -62,26 +65,26 @@ function snap(containers: C[]): MonitorSnapshotDto {
 describe('AlertMonitorService – reglas adicionales', () => {
   let tmpDir: string;
   let sent: string[];
-  let wa: any;
+  let wa: WhatsappService;
   let waConnected: boolean;
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vps-monitor-extra-'));
     sent = [];
     waConnected = true;
-    wa = {
+    wa = mockOf<WhatsappService>({
       getConfig: () => ({ alertsEnabled: true, selectedGroupId: 'g@g.us' }),
       getStatus: () => ({ status: waConnected ? 'connected' : 'disconnected' }),
       sendAlertMessage: jest.fn(async (m: string) => {
         if (!waConnected) throw new Error('WhatsApp no conectado');
         sent.push(m);
       }),
-    };
+    });
   });
 
   afterEach(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
-  const newService = (domainChecker?: DomainChecker, db?: any) => {
+  const newService = (domainChecker?: DomainChecker, db?: DbMonitorService) => {
     const s = new AlertMonitorService(wa, [], tmpDir, db, domainChecker);
     s.diskUsageReader = () => null;
     return s;
@@ -185,7 +188,7 @@ describe('AlertMonitorService – reglas adicionales', () => {
   it('alerta rol nuevo / SUPERUSER en PostgreSQL y deadlocks', async () => {
     let roles = [{ name: 'app', superuser: false, canLogin: true }];
     let deadlocks = 2;
-    const db: any = {
+    const db = mockOf<DbMonitorService>({
       hasConfiguredTargets: () => true,
       getCombinedStatus: () => ({}),
       pollAll: jest.fn(async () => [
@@ -213,7 +216,7 @@ describe('AlertMonitorService – reglas adicionales', () => {
           checkedAt: null,
         },
       ]),
-    };
+    });
     const s = newService(undefined, db);
     await s.pollSecurityTargets(1000);
     expect(sent).toHaveLength(0);

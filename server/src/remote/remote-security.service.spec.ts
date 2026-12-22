@@ -77,7 +77,7 @@ describe('RemoteSecurityService', () => {
             activeDbConnections: 2,
           },
         }),
-    } as any);
+    } as Response);
 
     const logger = createMockLogger();
     const service = new RemoteSecurityService(target, logger);
@@ -114,7 +114,7 @@ describe('RemoteSecurityService', () => {
       status: 401,
       statusText: 'Unauthorized',
       text: async () => JSON.stringify({ message: 'Invalid monitor key' }),
-    } as any);
+    } as Response);
 
     const logger = createMockLogger();
     const service = new RemoteSecurityService(target, logger);
@@ -195,7 +195,7 @@ describe('RemoteSecurityService', () => {
       status: 200,
       statusText: 'OK',
       text: async () => '<!doctype html><html><body>Tienda App</body></html>',
-    } as any);
+    } as Response);
 
     const logger = createMockLogger();
     const service = new RemoteSecurityService(target, logger);
@@ -224,7 +224,7 @@ describe('RemoteSecurityService', () => {
         status: 200,
         statusText: 'OK',
         text: async () => JSON.stringify({ data: [{ ipAddress: '1.2.3.4' }] }),
-      } as any);
+      } as Response);
 
     const logger = createMockLogger();
     const service = new RemoteSecurityService(target, logger);
@@ -249,7 +249,7 @@ describe('RemoteSecurityService', () => {
       status: 200,
       statusText: 'OK',
       text: async () => JSON.stringify({ total: 5, data: [], summary: {} }),
-    } as any);
+    } as Response);
 
     const logger = createMockLogger();
     const turnosService = new RemoteSecurityService(

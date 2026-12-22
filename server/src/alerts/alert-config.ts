@@ -136,21 +136,21 @@ export const buildDefaultAlertConfig = (): AlertRulesConfigDto =>
  * inválidos toman el valor de `base` (config actual) o el default.
  */
 export const normalizeAlertConfig = (
-  raw: Record<string, any>,
+  raw: Record<string, unknown>,
   base: AlertRulesConfigDto | null,
   updatedAt: string | null = base?.updatedAt ?? null,
 ): AlertRulesConfigDto => {
-  const result: Record<string, any> = {};
+  const result: Record<string, unknown> = {};
 
   for (const [field, spec] of Object.entries(FIELD_SPECS)) {
-    const fallback = base ? (base as any)[field] : spec.default;
+    const fallback = base ? base[field as keyof AlertRulesConfigDto] : spec.default;
     const value = raw?.[field];
     result[field] =
       spec.kind === 'bool'
         ? value !== undefined
           ? Boolean(value)
           : fallback
-        : clampInt(value, fallback, spec.min, spec.max);
+        : clampInt(value, Number(fallback), spec.min, spec.max);
   }
 
   const countries =
@@ -168,5 +168,5 @@ export const normalizeAlertConfig = (
   result.trustedIps = normalizeTrustedIps(raw?.trustedIps ?? base?.trustedIps);
 
   result.updatedAt = updatedAt;
-  return result as AlertRulesConfigDto;
+  return result as unknown as AlertRulesConfigDto;
 };

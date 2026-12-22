@@ -1,4 +1,6 @@
 import type { SecurityDataSource } from './remote-security.service';
+import { readRows } from './security-records';
+import type { SecurityLog } from './security-records';
 
 const PAGE_SIZE = 200;
 const MAX_PAGES = 5;
@@ -45,7 +47,7 @@ const uniqueText = (values: unknown[], max: number): string[] =>
   Array.from(new Set(values.map((v) => String(v || '').trim()).filter(Boolean))).slice(0, max);
 
 /** Resume los eventos de una IP: URLs que probó, usuarios y últimos intentos. */
-export function summarizeIpActivity(rows: any[], truncated = false): IpActivity {
+export function summarizeIpActivity(rows: SecurityLog[], truncated = false): IpActivity {
   const events = [...rows].sort((a, b) => Date.parse(b?.createdAt) - Date.parse(a?.createdAt));
   const urls = new Map<string, IpActivityUrl>();
 
@@ -67,8 +69,8 @@ export function summarizeIpActivity(rows: any[], truncated = false): IpActivity 
     truncated,
     firstSeenAt: events.at(-1)?.createdAt ?? null,
     lastSeenAt: events[0]?.createdAt ?? null,
-    loginFailedCount: events.filter((e) => LOGIN_FAILED_EVENTS.has(e?.eventType)).length,
-    loginSuccessCount: events.filter((e) => LOGIN_SUCCESS_EVENTS.has(e?.eventType)).length,
+    loginFailedCount: events.filter((e) => LOGIN_FAILED_EVENTS.has(e?.eventType ?? '')).length,
+    loginSuccessCount: events.filter((e) => LOGIN_SUCCESS_EVENTS.has(e?.eventType ?? '')).length,
     usernames: uniqueText(events.map((e) => e?.usernameAttempted), 20),
     userAgents: uniqueText(events.map((e) => e?.userAgent), 5),
     location: located ? [located.city, located.countryName || located.countryCode].filter(Boolean).join(', ') : null,
@@ -91,7 +93,7 @@ export async function fetchIpActivity(
   service: Pick<SecurityDataSource, 'proxyGet'>,
   ip: string,
 ): Promise<IpActivity> {
-  const rows: any[] = [];
+  const rows: SecurityLog[] = [];
   let truncated = false;
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
@@ -101,7 +103,7 @@ export async function fetchIpActivity(
       pageSize: PAGE_SIZE,
       skipSummary: true,
     });
-    const data: any[] = Array.isArray(resp?.data) ? resp.data : [];
+    const data = readRows<SecurityLog>(resp);
     // `search` es un "contiene" sobre varios campos: 1.2.3.4 también trae 11.2.3.45
     rows.push(...data.filter((row) => row?.ipAddress === ip));
     if (data.length < PAGE_SIZE) break;

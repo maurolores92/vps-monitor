@@ -31,6 +31,7 @@ import { WhatsappService } from './whatsapp/whatsapp.service';
 import { AlertMonitorService } from './alerts/alert-monitor.service';
 import { DbMonitorService } from './db/db-monitor.service';
 import { NodeDomainChecker } from './domains/domain-check.service';
+import { errorDetails, errorMessage } from './shared/errors';
 
 
 async function bootstrap() {
@@ -196,7 +197,7 @@ async function bootstrap() {
   });
 
   app.get('/api/auth/me', requireMonitorAuth, (req, res) => {
-    res.json((req as any).user);
+    res.json(req.user);
   });
 
   app.get('/api/metrics/snapshot', requireMonitorAuth, async (_req, res) => {
@@ -263,7 +264,7 @@ async function bootstrap() {
           target: _ignoredTarget,
           excludeIgnored,
           ...forwardQuery
-        } = req.query as Record<string, any>;
+        } = req.query;
 
         const shouldExcludeIgnored =
           String(excludeIgnored || '').toLowerCase() === 'true';
@@ -281,9 +282,9 @@ async function bootstrap() {
 
         const data = await service.proxyGet('/security/access-logs', forwardQuery);
         res.json(data);
-      } catch (err: any) {
-        res.status(err?.statusCode || 502).json({
-          message: err?.message || 'Error consultando logs remotos',
+      } catch (err) {
+        res.status(errorDetails(err).statusCode || 502).json({
+          message: errorMessage(err, 'Error consultando logs remotos'),
         });
       }
     });
@@ -299,9 +300,9 @@ async function bootstrap() {
           onlyPublic: req.query.onlyPublic ?? 'true',
         });
         res.json(data);
-      } catch (err: any) {
-        res.status(err?.statusCode || 502).json({
-          message: err?.message || 'Error consultando resumen de IPs',
+      } catch (err) {
+        res.status(errorDetails(err).statusCode || 502).json({
+          message: errorMessage(err, 'Error consultando resumen de IPs'),
         });
       }
     });
@@ -317,9 +318,9 @@ async function bootstrap() {
           onlyPublic: req.query.onlyPublic ?? 'true',
         });
         res.json(data);
-      } catch (err: any) {
-        res.status(err?.statusCode || 502).json({
-          message: err?.message || 'Error consultando resumen de países',
+      } catch (err) {
+        res.status(errorDetails(err).statusCode || 502).json({
+          message: errorMessage(err, 'Error consultando resumen de países'),
         });
       }
     });
@@ -335,9 +336,9 @@ async function bootstrap() {
     try {
       const status = await whatsappService.connect();
       res.json(status);
-    } catch (err: any) {
+    } catch (err) {
       res.status(500).json({
-        message: err?.message || 'Error iniciando conexión con WhatsApp',
+        message: errorMessage(err, 'Error iniciando conexión con WhatsApp'),
       });
     }
   });
@@ -347,9 +348,9 @@ async function bootstrap() {
       const logout = Boolean(req.body?.logout);
       const status = await whatsappService.disconnect(logout);
       res.json(status);
-    } catch (err: any) {
+    } catch (err) {
       res.status(500).json({
-        message: err?.message || 'Error desconectando WhatsApp',
+        message: errorMessage(err, 'Error desconectando WhatsApp'),
       });
     }
   });
@@ -361,9 +362,9 @@ async function bootstrap() {
         ? await whatsappService.refreshGroups()
         : whatsappService.getStatus().groups;
       res.json({ groups });
-    } catch (err: any) {
+    } catch (err) {
       res.status(400).json({
-        message: err?.message || 'No se pudieron obtener los grupos de WhatsApp',
+        message: errorMessage(err, 'No se pudieron obtener los grupos de WhatsApp'),
       });
     }
   });
@@ -376,9 +377,9 @@ async function bootstrap() {
         selectedGroupName: req.body?.selectedGroupName,
       });
       res.json({ config });
-    } catch (err: any) {
+    } catch (err) {
       res.status(400).json({
-        message: err?.message || 'Configuración de WhatsApp inválida',
+        message: errorMessage(err, 'Configuración de WhatsApp inválida'),
       });
     }
   });
@@ -394,9 +395,9 @@ async function bootstrap() {
         req.body?.groupId,
       );
       res.json({ ok: true, ...result });
-    } catch (err: any) {
+    } catch (err) {
       res.status(400).json({
-        message: err?.message || 'No se pudo enviar el mensaje de prueba',
+        message: errorMessage(err, 'No se pudo enviar el mensaje de prueba'),
       });
     }
   });
@@ -418,9 +419,9 @@ async function bootstrap() {
         await alertMonitorService.acknowledgeAllIncidents();
       }
       res.json(alertMonitorService.getStatus());
-    } catch (err: any) {
+    } catch (err) {
       res.status(400).json({
-        message: err?.message || 'Error normalizando incidente',
+        message: errorMessage(err, 'Error normalizando incidente'),
       });
     }
   });
@@ -429,9 +430,9 @@ async function bootstrap() {
     try {
       const config = alertMonitorService.updateConfig(req.body || {});
       res.json({ config });
-    } catch (err: any) {
+    } catch (err) {
       res.status(400).json({
-        message: err?.message || 'Error guardando configuración de alertas',
+        message: errorMessage(err, 'Error guardando configuración de alertas'),
       });
     }
   });
@@ -442,9 +443,9 @@ async function bootstrap() {
         await dbMonitorService.pollAll();
       }
       res.json(dbMonitorService.getCombinedStatus(metricsStore.getLatestSnapshot()));
-    } catch (err: any) {
+    } catch (err) {
       res.status(500).json({
-        message: err?.message || 'Error consultando estado de bases de datos',
+        message: errorMessage(err, 'Error consultando estado de bases de datos'),
       });
     }
   });

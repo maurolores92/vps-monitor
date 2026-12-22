@@ -8,6 +8,7 @@ import { resolveClientIp } from '../auth/client-ip.util';
 import type { SessionRevocationStore } from '../auth/session-revocation.store';
 import { fetchIpActivity } from '../remote/ip-activity.util';
 import type { SecurityDataSource } from '../remote/remote-security.service';
+import { errorDetails, errorMessage } from '../shared/errors';
 
 interface SecurityAdminDeps {
   alertService: AlertMonitorService;
@@ -17,8 +18,8 @@ interface SecurityAdminDeps {
   getIo: () => SocketIOServer | null;
 }
 
-const sendRemoteError = (res: Response, err: any, fallback: string) => {
-  res.status(err?.statusCode || 502).json({ message: err?.message || fallback });
+const sendRemoteError = (res: Response, err: unknown, fallback: string) => {
+  res.status(errorDetails(err).statusCode || 502).json({ message: errorMessage(err, fallback) });
 };
 
 export const registerSecurityAdminRoutes = (app: Express, deps: SecurityAdminDeps) => {
@@ -89,7 +90,7 @@ export const registerSecurityAdminRoutes = (app: Express, deps: SecurityAdminDep
         const result = await service.proxyMutate('POST', '/security/ip-blocks', {
           ipAddress,
           reason: String(req.body?.reason || 'Bloqueada desde VPS Monitor').slice(0, 300),
-          blockedBy: `monitor:${(req as any).user?.username || 'superadmin'}`,
+          blockedBy: `monitor:${req.user?.username || 'superadmin'}`,
           ...(durationHours ? { durationHours } : {}),
         });
         await deps.alertService.raiseAlert({
@@ -125,7 +126,7 @@ export const registerSecurityAdminRoutes = (app: Express, deps: SecurityAdminDep
 
   app.post('/api/auth/revoke-sessions', requireMonitorAuth, (req, res) => {
     deps.sessionStore.revokeAll();
-    const username = (req as any).user?.username || 'superadmin';
+    const username = req.user?.username || 'superadmin';
     // Token nuevo para quien ejecutó la acción (emitido en el mismo segundo = válido)
     const accessToken = signMonitorToken(username);
     deps.getIo()?.disconnectSockets(true);
@@ -152,8 +153,8 @@ export const registerSecurityAdminRoutes = (app: Express, deps: SecurityAdminDep
   app.post('/api/alerts/daily-summary/send', requireMonitorAuth, async (_req, res) => {
     try {
       res.json({ ok: true, message: await deps.dailySummary.sendNow() });
-    } catch (err: any) {
-      res.status(400).json({ message: err?.message || 'No se pudo enviar el resumen' });
+    } catch (err) {
+      res.status(400).json({ message: errorMessage(err, 'No se pudo enviar el resumen') });
     }
   });
 };

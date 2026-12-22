@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { MetricsStoreService } from './metrics-store.service';
 import type { MonitorSnapshotDto } from '../docker/docker-stats.util';
+import { mockOf } from '../testing/mock-of';
+import type { DockerStatsService } from '../docker/docker-stats.service';
 
 describe('MetricsStoreService', () => {
   const buildSnapshot = (
@@ -52,9 +54,9 @@ describe('MetricsStoreService', () => {
   });
 
   it('caps history length at maxPoints and returns requested window', () => {
-    const dockerServiceMock = {
+    const dockerServiceMock = mockOf<DockerStatsService>({
       collectSnapshot: jest.fn(),
-    } as any;
+    });
     const store = new MetricsStoreService(dockerServiceMock, 3, 3000);
 
     const now = Date.now();
@@ -86,9 +88,9 @@ describe('MetricsStoreService', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vps-monitor-metrics-24h-'));
     const historyFile = path.join(tmpDir, 'metrics-history-24h.json');
     try {
-      const dockerServiceMock = {
+      const dockerServiceMock = mockOf<DockerStatsService>({
         collectSnapshot: jest.fn(),
-      } as any;
+      });
       const store = new MetricsStoreService(
         dockerServiceMock,
         1200,

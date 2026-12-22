@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { errorMessage } from '../shared/errors';
 
 export interface PersistedAlertState<TEvent> {
   history: TEvent[];
@@ -34,8 +35,8 @@ export class AlertStateStore<TEvent> {
           : [],
         meta: parsed?.meta && typeof parsed.meta === 'object' ? parsed.meta : {},
       };
-    } catch (err: any) {
-      console.warn(`[Alerts] No se pudo leer ${this.filePath}: ${err?.message}`);
+    } catch (err) {
+      console.warn(`[Alerts] No se pudo leer ${this.filePath}: ${errorMessage(err)}`);
       return empty;
     }
   }
@@ -60,8 +61,8 @@ export class AlertStateStore<TEvent> {
       const tmp = `${this.filePath}.tmp`;
       fs.writeFileSync(tmp, JSON.stringify(state), 'utf8');
       fs.renameSync(tmp, this.filePath);
-    } catch (err: any) {
-      console.warn(`[Alerts] No se pudo guardar ${this.filePath}: ${err?.message}`);
+    } catch (err) {
+      console.warn(`[Alerts] No se pudo guardar ${this.filePath}: ${errorMessage(err)}`);
     }
   }
 }
@@ -80,7 +81,7 @@ export const writeJsonFile = (filePath: string, value: unknown) => {
   try {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, JSON.stringify(value, null, 2), 'utf8');
-  } catch (err: any) {
-    console.warn(`[Monitor] No se pudo guardar ${filePath}: ${err?.message}`);
+  } catch (err) {
+    console.warn(`[Monitor] No se pudo guardar ${filePath}: ${errorMessage(err)}`);
   }
 };

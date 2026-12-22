@@ -4,6 +4,8 @@ import {
   isIgnoredSecurityLog,
   normalizeIgnoredPathRules,
 } from './security-filter.util';
+import { readRows } from './security-records';
+import type { QueryParams, SecurityLog } from './security-records';
 
 describe('security-filter.util', () => {
   it('ignores 404 image/asset requests matching prefix or extension rules, never 5xx', () => {
@@ -103,7 +105,7 @@ describe('security-filter.util', () => {
       { id: 5, statusCode: 401, path: '/api/auth/login' },
     ];
 
-    const fetchPage = jest.fn(async (q: Record<string, any>) => {
+    const fetchPage = jest.fn(async (q: QueryParams) => {
       const page = Number(q.page || 0);
       const pageSize = Number(q.pageSize || 25);
       const start = page * pageSize;
@@ -120,7 +122,7 @@ describe('security-filter.util', () => {
       DEFAULT_IGNORED_4XX_PATHS,
     );
 
-    expect(result.data.map((r: any) => r.id)).toEqual([8, 6]);
+    expect(readRows<SecurityLog>(result).map((r) => r.id)).toEqual([8, 6]);
     expect(result.total).toBe(3);
     expect(result.hiddenIgnoredCount).toBe(3);
     expect(result.summary).toEqual({ errors4xx24h: 5, errors5xx24h: 1 });

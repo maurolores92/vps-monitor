@@ -6,10 +6,18 @@ export interface IpGeoInfo {
   ispOrg: string | null;
 }
 
+/** Campos de ipinfo.io que usamos. */
+interface IpInfoResponse {
+  country?: unknown;
+  region?: unknown;
+  city?: unknown;
+  org?: unknown;
+}
+
 export type FetchLike = (
   url: string,
   init?: { signal?: AbortSignal; headers?: Record<string, string> },
-) => Promise<{ ok: boolean; status: number; json(): Promise<any> }>;
+) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 const TIMEOUT_MS = 2000;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -71,7 +79,7 @@ export class IpGeoResolver {
         headers: { Accept: 'application/json' },
       });
       if (res.ok) {
-        const data = await res.json();
+        const data = (await res.json()) as IpInfoResponse | null;
         const code = clean(data?.country, 10)?.toUpperCase() ?? null;
         value = {
           countryCode: code,

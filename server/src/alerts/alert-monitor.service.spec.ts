@@ -3,6 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import type { MonitorSnapshotDto } from '../docker/docker-stats.util';
 import { AlertMonitorService } from './alert-monitor.service';
+import { mockOf } from '../testing/mock-of';
+import type { QueryParams } from '../remote/security-records';
+import type { SecurityDataSource } from '../remote/remote-security.service';
+import type { DbMonitorService } from '../db/db-monitor.service';
+import type { WhatsappService } from '../whatsapp/whatsapp.service';
 
 function makeSnapshot(overrides: {
   cpuPercentTotal?: number;
@@ -63,7 +68,7 @@ function makeSnapshot(overrides: {
 describe('AlertMonitorService', () => {
   let tmpDir: string;
   let sentMessages: string[];
-  let mockWhatsapp: any;
+  let mockWhatsapp: WhatsappService;
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vps-monitor-alerts-'));
@@ -72,7 +77,7 @@ describe('AlertMonitorService', () => {
       throw new Error('statfs deshabilitado en tests');
     });
     sentMessages = [];
-    mockWhatsapp = {
+    mockWhatsapp = mockOf<WhatsappService>({
       getConfig: () => ({
         alertsEnabled: true,
         selectedGroupId: '120363000@g.us',
@@ -83,7 +88,7 @@ describe('AlertMonitorService', () => {
       sendAlertMessage: jest.fn(async (msg: string) => {
         sentMessages.push(msg);
       }),
-    };
+    });
   });
 
   afterEach(() => {
@@ -222,9 +227,9 @@ describe('AlertMonitorService', () => {
 
   it('detects new 5xx errors, brute force, 4xx scan, unusual country, and API down/recovery', async () => {
     let pollStep = 0;
-    const mockRemote: any = {
+    const mockRemote = mockOf<SecurityDataSource>({
       isConfigured: () => true,
-      proxyGet: jest.fn(async (remotePath: string, params: any) => {
+      proxyGet: jest.fn(async (remotePath: string, params: QueryParams) => {
         // Backend legacy (sin soporte de cursor): rechaza sinceId como haría ValidationPipe
         if (params?.sinceId !== undefined) {
           throw Object.assign(new Error('property sinceId should not exist'), { statusCode: 400 });
@@ -303,7 +308,7 @@ describe('AlertMonitorService', () => {
 
         throw new Error('ECONNREFUSED');
       }),
-    };
+    });
 
     const service = new AlertMonitorService(
       mockWhatsapp,
@@ -332,7 +337,7 @@ describe('AlertMonitorService', () => {
   });
 
   it('alerts per project on PostgreSQL public connections, high connection count, and slow queries', async () => {
-    const mockDbService: any = {
+    const mockDbService = mockOf<DbMonitorService>({
       hasConfiguredTargets: () => true,
       pollAll: jest.fn().mockResolvedValue([
         {
@@ -372,7 +377,7 @@ describe('AlertMonitorService', () => {
         },
       ]),
       getCombinedStatus: jest.fn(),
-    };
+    });
 
     const service = new AlertMonitorService(
       mockWhatsapp,
@@ -406,9 +411,9 @@ describe('AlertMonitorService', () => {
 
   it('does NOT spam on cumulative 400 errors or single incremental 400s from existing IPs', async () => {
     let step = 0;
-    const mockRemote: any = {
+    const mockRemote = mockOf<SecurityDataSource>({
       isConfigured: () => true,
-      proxyGet: jest.fn(async (remotePath: string, params: any) => {
+      proxyGet: jest.fn(async (remotePath: string, params: QueryParams) => {
         if (remotePath === '/security/ip-summary') {
           return {
             data: [
@@ -439,7 +444,7 @@ describe('AlertMonitorService', () => {
         }
         return { data: [] };
       }),
-    };
+    });
 
     const service = new AlertMonitorService(
       mockWhatsapp,
@@ -468,9 +473,9 @@ describe('AlertMonitorService', () => {
           countryCode: 'KR',
         })),
       );
-      const mockRemote: any = {
+      const mockRemote = mockOf<SecurityDataSource>({
         isConfigured: () => true,
-        proxyGet: jest.fn(async (remotePath: string, params: any) => {
+        proxyGet: jest.fn(async (remotePath: string, params: QueryParams) => {
           if (params?.sinceId !== undefined) {
             throw Object.assign(new Error('property sinceId should not exist'), { statusCode: 400 });
           }
@@ -479,7 +484,7 @@ describe('AlertMonitorService', () => {
           }
           return { data: [] };
         }),
-      };
+      });
       const service = new AlertMonitorService(
         mockWhatsapp,
         [{ id: 'soporte', label: 'Soporte', service: mockRemote }],
@@ -494,9 +499,9 @@ describe('AlertMonitorService', () => {
     it('una IP de confianza no avisa por WhatsApp, salvo por errores 500', async () => {
       const make = (statusCode: number, count: number, group: string) => {
         let step = 0;
-        const remote: any = {
+        const remote = mockOf<SecurityDataSource>({
           isConfigured: () => true,
-          proxyGet: jest.fn(async (remotePath: string, params: any) => {
+          proxyGet: jest.fn(async (remotePath: string, params: QueryParams) => {
             if (params?.sinceId !== undefined) {
               throw Object.assign(new Error('property sinceId should not exist'), { statusCode: 400 });
             }
@@ -509,7 +514,7 @@ describe('AlertMonitorService', () => {
               })),
             };
           }),
-        };
+        });
         const service = new AlertMonitorService(
           mockWhatsapp,
           [{ id: 'soporte', label: 'Soporte', service: remote }],
@@ -567,9 +572,9 @@ describe('AlertMonitorService', () => {
 
   it('ignores 404 image/asset bursts in ignored4xxPaths while keeping real route scans', async () => {
     let step = 0;
-    const mockRemote: any = {
+    const mockRemote = mockOf<SecurityDataSource>({
       isConfigured: () => true,
-      proxyGet: jest.fn(async (remotePath: string, params: any) => {
+      proxyGet: jest.fn(async (remotePath: string, params: QueryParams) => {
         if (remotePath === '/security/ip-summary') {
           return {
             data: [
@@ -600,7 +605,7 @@ describe('AlertMonitorService', () => {
         }
         return { data: [] };
       }),
-    };
+    });
 
     const service = new AlertMonitorService(
       mockWhatsapp,
@@ -617,9 +622,9 @@ describe('AlertMonitorService', () => {
 
   it('sends CUIDADO REVISAR ESTO on immediate attack probes and foreign login success', async () => {
     let step = 0;
-    const mockRemote: any = {
+    const mockRemote = mockOf<SecurityDataSource>({
       isConfigured: () => true,
-      proxyGet: jest.fn(async (remotePath: string, params: any) => {
+      proxyGet: jest.fn(async (remotePath: string, params: QueryParams) => {
         // Backend legacy (sin soporte de cursor): rechaza sinceId como haría ValidationPipe
         if (params?.sinceId !== undefined) {
           throw Object.assign(new Error('property sinceId should not exist'), { statusCode: 400 });
@@ -671,7 +676,7 @@ describe('AlertMonitorService', () => {
         }
         return { data: [] };
       }),
-    };
+    });
 
     const service = new AlertMonitorService(
       mockWhatsapp,
@@ -711,9 +716,9 @@ describe('AlertMonitorService', () => {
 
   it('filters scanner noise (.git 404, foreign crawlers) from WhatsApp but still sends real 5xx once per route', async () => {
     let step = 0;
-    const mockRemote: any = {
+    const mockRemote = mockOf<SecurityDataSource>({
       isConfigured: () => true,
-      proxyGet: jest.fn(async (remotePath: string, params: any) => {
+      proxyGet: jest.fn(async (remotePath: string, params: QueryParams) => {
         // Backend legacy (sin cursor): rechaza sinceId como lo hace ValidationPipe
         if (params?.sinceId !== undefined) throw { statusCode: 400 };
         if (step === 0) return { data: [] };
@@ -768,7 +773,7 @@ describe('AlertMonitorService', () => {
         }
         return { data: [] };
       }),
-    };
+    });
 
     const service = new AlertMonitorService(
       mockWhatsapp,
@@ -792,9 +797,9 @@ describe('AlertMonitorService', () => {
 
   it('still sends a .git probe when the server answers 200', async () => {
     let step = 0;
-    const mockRemote: any = {
+    const mockRemote = mockOf<SecurityDataSource>({
       isConfigured: () => true,
-      proxyGet: jest.fn(async (remotePath: string, params: any) => {
+      proxyGet: jest.fn(async (remotePath: string, params: QueryParams) => {
         if (step === 0) return { data: [] };
         if (remotePath === '/security/access-logs' && !params.statusGroup) {
           return {
@@ -813,7 +818,7 @@ describe('AlertMonitorService', () => {
         }
         return { data: [] };
       }),
-    };
+    });
 
     const service = new AlertMonitorService(
       mockWhatsapp,
@@ -831,9 +836,9 @@ describe('AlertMonitorService', () => {
 it('reads every new log via cursor and groups alerts from the same IP into one WhatsApp', async () => {
     let step = 0;
     const attacker = { ipAddress: '45.99.1.2', isPrivateIp: false, countryCode: 'RU', countryName: 'Russia' };
-    const mockRemote: any = {
+    const mockRemote = mockOf<SecurityDataSource>({
       isConfigured: () => true,
-      proxyGet: jest.fn(async (remotePath: string, params: any) => {
+      proxyGet: jest.fn(async (remotePath: string, params: QueryParams) => {
         if (remotePath === '/security/ip-summary') {
           return step === 0
             ? { data: [] }
@@ -850,7 +855,7 @@ it('reads every new log via cursor and groups alerts from the same IP into one W
         }
         return { data: [] };
       }),
-    };
+    });
     const service = new AlertMonitorService(
       mockWhatsapp,
       [{ id: 'tienda', label: 'Tienda Online', service: mockRemote }],

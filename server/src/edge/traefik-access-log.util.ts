@@ -112,7 +112,7 @@ export function parseTraefikAccessLine(
   options: { excludedHosts: Set<string> },
 ): EdgeEventInput | null {
   if (!line.raw.startsWith('{')) return null;
-  let entry: any;
+  let entry: Record<string, unknown> | null;
   try {
     entry = JSON.parse(line.raw);
   } catch {

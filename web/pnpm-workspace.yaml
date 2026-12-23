@@ -1,2 +1,5 @@
 allowBuilds:
   esbuild: true
+# Parche de seguridad en una dependencia interna de socket.io-client.
+overrides:
+  ws: ^8.23.0

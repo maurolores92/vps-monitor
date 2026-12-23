@@ -4,3 +4,10 @@ allowBuilds:
   protobufjs: true
   '@parcel/watcher': false
   '@swc/core': true
+# Parches de seguridad en dependencias internas de Jest (solo pruebas).
+overrides:
+  cross-spawn: ^7.1.1
+  glob@10: ^14.0.6
+  glob@13: ^14.0.6
+  minimatch@9: ^11.0.10
+  minimatch@10: ^11.0.10
